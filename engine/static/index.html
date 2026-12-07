@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SHAN AI Live Translator — Engine Test</title>
+  <style>
+    :root { color-scheme: light; font-family: Inter, Segoe UI, Arial, sans-serif; background: #f4f6f9; color: #172033; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    header { background: #101d36; color: white; padding: 24px 20px; }
+    header .wrap, main { width: min(880px, calc(100% - 32px)); margin: 0 auto; }
+    h1 { margin: 0 0 6px; font-size: 23px; }
+    header p { margin: 0; color: #c7d1e3; font-size: 14px; }
+    main { padding: 26px 0 50px; }
+    .notice { border: 1px solid #e7c982; background: #fff8e7; padding: 12px 14px; border-radius: 10px; font-size: 13px; line-height: 1.5; margin-bottom: 18px; }
+    .panel { background: white; border: 1px solid #e0e5ed; border-radius: 14px; padding: 20px; margin: 0 0 18px; box-shadow: 0 3px 12px rgba(24,39,75,.04); }
+    h2 { font-size: 17px; margin: 0 0 14px; }
+    label { display: block; font-size: 13px; font-weight: 650; margin: 12px 0 7px; }
+    select, textarea, input[type=file] { width: 100%; border: 1px solid #cbd3df; border-radius: 9px; padding: 11px; background: white; color: #172033; font: inherit; }
+    textarea { min-height: 112px; resize: vertical; }
+    button { border: 0; border-radius: 9px; background: #1b477f; color: white; padding: 11px 17px; font-weight: 650; cursor: pointer; margin-top: 12px; }
+    button:disabled { opacity: .6; cursor: wait; }
+    .hint { font-size: 12px; color: #667085; line-height: 1.5; margin: 8px 0 0; }
+    .result { border-top: 1px solid #e7ebf1; margin-top: 18px; padding-top: 16px; display: none; }
+    .result .value { white-space: pre-wrap; line-height: 1.55; overflow-wrap: anywhere; background: #f7f9fc; border-radius: 9px; padding: 12px; }
+    .muted { color: #667085; font-size: 12px; }
+    .status { min-height: 20px; margin-top: 10px; font-size: 13px; color: #43516a; }
+    audio { width: 100%; margin-top: 12px; }
+    footer { color: #667085; font-size: 12px; text-align: center; padding: 8px 0 24px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <h1>SHAN AI Live Translator</h1>
+      <p>Hindi ↔ Nepali translation engine · Prototype 0.1</p>
+    </div>
+  </header>
+  <main>
+    <div class="notice"><strong>Prototype only:</strong> this page tests speech recognition, translation, and generated speech. It does not connect to ordinary mobile or cellular calls.</div>
+
+    <section class="panel">
+      <h2>1. Translate text</h2>
+      <label for="textSource">I am speaking</label>
+      <select id="textSource">
+        <option value="hi">Hindi — translate into Nepali</option>
+        <option value="ne">Nepali — translate into Hindi</option>
+      </select>
+      <label for="textInput">Enter a sentence</label>
+      <textarea id="textInput" maxlength="1000" placeholder="Type a sentence in Hindi or Nepali…"></textarea>
+      <button id="textButton">Translate and speak</button>
+      <div id="textStatus" class="status" role="status"></div>
+      <div id="textResult" class="result">
+        <label>Original text</label>
+        <div id="textOriginal" class="value"></div>
+        <label>Translated text</label>
+        <div id="textTranslated" class="value"></div>
+        <audio id="textAudio" controls></audio>
+        <p id="textTiming" class="muted"></p>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>2. Translate a recorded voice sample</h2>
+      <label for="audioSource">Recording language</label>
+      <select id="audioSource">
+        <option value="hi">Hindi — translate into Nepali</option>
+        <option value="ne">Nepali — translate into Hindi</option>
+      </select>
+      <label for="audioInput">Choose a WAV recording</label>
+      <input id="audioInput" type="file" accept=".wav,audio/wav">
+      <p class="hint">For this first test, use uncompressed WAV: PCM 16-bit, mono, 16 kHz. Maximum file size: 10 MB. A short, clear recording is best.</p>
+      <button id="audioButton">Recognise, translate and speak</button>
+      <div id="audioStatus" class="status" role="status"></div>
+      <div id="audioResult" class="result">
+        <label>Recognised speech</label>
+        <div id="audioOriginal" class="value"></div>
+        <label>Translated speech text</label>
+        <div id="audioTranslated" class="value"></div>
+        <audio id="audioPlayback" controls></audio>
+        <p id="audioTiming" class="muted"></p>
+      </div>
+    </section>
+    <footer>SHAN TECH SOLUTION · Development test interface · Do not upload private or sensitive conversations.</footer>
+  </main>
+  <script>
+    const setBusy = (button, busy, label) => {
+      button.disabled = busy;
+      button.textContent = busy ? "Working…" : label;
+    };
+
+    function showResult(prefix, data) {
+      document.getElementById(prefix + "Original").textContent = data.source_text;
+      document.getElementById(prefix + "Translated").textContent = data.translated_text;
+      const player = document.getElementById(prefix === "text" ? "textAudio" : "audioPlayback");
+      player.src = "data:" + data.audio_mime_type + ";base64," + data.audio_base64;
+      document.getElementById(prefix + "Timing").textContent =
+        "Processing time: " + data.processing_time_ms + " ms · " +
+        data.source_language_name + " → " + data.target_language_name;
+      document.getElementById(prefix + "Result").style.display = "block";
+    }
+
+    document.getElementById("textButton").addEventListener("click", async () => {
+      const button = document.getElementById("textButton");
+      const status = document.getElementById("textStatus");
+      const text = document.getElementById("textInput").value.trim();
+      if (!text) { status.textContent = "Enter a sentence first."; return; }
+      setBusy(button, true, "Translate and speak");
+      status.textContent = "Translating…";
+      try {
+        const response = await fetch("/api/translate/text", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({text, source_language: document.getElementById("textSource").value})
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.detail || "Translation failed.");
+        showResult("text", data);
+        status.textContent = "Translation completed.";
+      } catch (error) {
+        status.textContent = error.message;
+      } finally {
+        setBusy(button, false, "Translate and speak");
+      }
+    });
+
+    document.getElementById("audioButton").addEventListener("click", async () => {
+      const button = document.getElementById("audioButton");
+      const status = document.getElementById("audioStatus");
+      const file = document.getElementById("audioInput").files[0];
+      if (!file) { status.textContent = "Choose a WAV recording first."; return; }
+      const form = new FormData();
+      form.append("audio", file);
+      form.append("source_language", document.getElementById("audioSource").value);
+      setBusy(button, true, "Recognise, translate and speak");
+      status.textContent = "Recognising and translating…";
+      try {
+        const response = await fetch("/api/translate/audio", {method: "POST", body: form});
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.detail || "Audio translation failed.");
+        showResult("audio", data);
+        status.textContent = "Audio translation completed.";
+      } catch (error) {
+        status.textContent = error.message;
+      } finally {
+        setBusy(button, false, "Recognise, translate and speak");
+      }
+    });
+  </script>
+</body>
+</html>
