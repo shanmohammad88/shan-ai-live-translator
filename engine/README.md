@@ -7,12 +7,12 @@ This is the first independently testable part of SHAN AI Live Translator. It ver
 ## What is included
 
 - Text translation in both directions: Hindi → Nepali and Nepali → Hindi.
-- WAV speech input: speech recognition, text translation, and generated MP3 speech output.
+- Browser microphone recording or WAV upload: speech recognition, text translation, and generated MP3 speech output.
 - A small browser page at the root URL for manual testing.
 - Provider adapters separated from the translation pipeline.
 - Automated tests that use fake providers and do not require paid cloud credentials.
 
-This prototype is **not** connected to a SIM call, Android call audio, Exotel, or any live call. The audio endpoint currently accepts short, uncompressed WAV recordings only; it is not a continuous streaming implementation.
+This prototype is **not** connected to a SIM call, Android call audio, Exotel, or any live call. The audio endpoint currently accepts short, uncompressed WAV recordings only; the browser converts microphone samples into that format. This is not a continuous streaming implementation.
 
 ## Provider selection
 
@@ -55,7 +55,7 @@ Start the prototype:
 
     uvicorn app.main:app --reload
 
-Open http://127.0.0.1:8000 in your browser. API documentation is available at http://127.0.0.1:8000/docs.
+Open http://127.0.0.1:8000 in Chrome or Edge and allow microphone access to record a sample. API documentation is available at http://127.0.0.1:8000/docs.
 
 ## Run tests
 
@@ -75,7 +75,7 @@ For this first audio-upload test, use uncompressed WAV with:
 - 16,000 Hz sample rate
 - Maximum upload size: 10 MB
 
-Use a short recording with one speaker and little background noise. Browser-recorded WebM/Opus files are not accepted by this first version.
+Use a short recording with one speaker and little background noise. The browser microphone control converts captured audio into the required WAV format. External WebM/Opus files are not accepted by this first version.
 
 ## API
 
