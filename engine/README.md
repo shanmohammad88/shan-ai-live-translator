@@ -38,9 +38,11 @@ The provider choice is an initial engineering baseline, not a final quality or p
 
 Keep provider keys on the server. Never put them in the Android app, browser JavaScript, GitHub, or a public issue.
 
-## Run on Windows PowerShell
+## Run on Windows
 
-From the repository root:
+The easiest route is to double-click engine/start_windows.bat. The first run creates a local Python environment, installs dependencies, and creates engine/.env from the example file. Open engine/.env in Notepad and add your provider credentials, then double-click the launcher again.
+
+Or use PowerShell manually. From the repository root:
 
     cd engine
     py -3.11 -m venv .venv
